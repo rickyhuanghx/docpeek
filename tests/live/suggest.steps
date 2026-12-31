@@ -1,0 +1,11 @@
+# 220 60
+begin
+text /peek zebra quarterly ledger nobody wrote
+key enter
+must 6 Files matching "zebra quarterly ledger nobody wrote"
+must 15 Asking Claude which files that may be
+must 40 (│ +Claude suggests +(█|▐|$| )|Claude found none that fits)
+never could not be asked
+never Asking Claude which
+key esc
+wait 1

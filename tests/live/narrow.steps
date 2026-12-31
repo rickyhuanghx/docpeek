@@ -1,0 +1,48 @@
+# 73 40
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+ensure m m: smaller
+must 2 m: smaller
+must 2 x: close
+wait 0.6
+key j
+must 3 page 2 of 30
+key pgdn
+wait 0.5
+key j
+must 3 page 3 of 30
+key h
+must 3 4 headings
+key down enter
+must 4 page 4 of 30
+text /
+must 3 Find:
+text needle
+key enter
+must 5 page 9, 2 of 2 matches
+key esc
+wait 1.2
+never of 2 matches
+must 3 page 9 of 30
+ensure m m: smaller
+key x
+wait 0.8
+never page 9 of 30
+text /peek @FX@/Harbour readings.xlsx
+key enter
+must 9 sheet 1 of 3
+wait 0.6
+key down down enter
+must 3 Readings, row 4
+text b
+must 3 next sheet
+text .
+must 3 more columns
+key m
+must 5 m: bigger
+must 2 sheet 1 of 3
+must 2 Station
+key m
+must 5 m: smaller

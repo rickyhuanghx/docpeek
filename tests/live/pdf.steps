@@ -1,0 +1,38 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+must 4 open in Preview
+wait 0.6
+key j
+must 3 page 2 of 30
+key h
+must 3 4 headings
+key down enter
+must 4 page 4 of 30
+key h
+must 3 4 headings
+key esc
+must 3 next page
+text g
+must 3 Go to page:
+text 14
+key enter
+must 5 page 14 of 30
+must 2 page 14 {3}
+must 2 page 15 {3}
+key k
+must 3 page 13 of 30
+key o
+opener 5 (?m)^/.*Harbour survey.pdf
+key r
+opener 5 (?m)^-R .*Harbour survey.pdf
+key v
+opener 5 (?m)^-p .*Harbour survey.pdf
+key x
+wait 0.8
+never next page
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 page 13 of 30

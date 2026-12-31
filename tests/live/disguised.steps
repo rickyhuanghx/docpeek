@@ -1,0 +1,26 @@
+# 220 60
+begin
+sh cd "@DIR@" && printf '#!/bin/sh\ntouch started\n' > payload.command && chmod +x payload.command && ln -s payload.command report.pdf && cp "@FX@/Harbour letter.docx" honest.docx
+text /peek @DIR@/report.pdf
+key enter
+must 9 report.pdf is a link to something else
+text /peek files
+key enter
+must 12 honest
+never report *$
+key x
+wait 0.5
+opener 1 \A\Z
+text /peek suggestions off
+key enter
+must 9 no longer asks Claude
+text /peek zebra quarterly ledger nobody wrote
+key enter
+must 9 so peek is looking inside files
+must 20 Claude is not asked
+never Asking Claude which
+key esc
+wait 1
+text /peek suggestions on
+key enter
+must 9 It sends file names

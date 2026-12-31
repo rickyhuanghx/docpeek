@@ -1,0 +1,53 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+wait 0.6
+never back to
+key j
+must 3 page 2 of 30
+never back to
+text g
+must 3 Go to page:
+text 14
+key enter
+must 5 page 14 of 30
+must 2 b: back to page 2
+key h
+must 3 4 headings
+key up enter
+must 5 b: back to page 14
+key b
+must 5 page 14 of 30
+must 2 w: forward to page
+key b
+must 5 page 2 of 30
+never b: back
+must 2 w: forward to page 14
+key w
+must 5 page 14 of 30
+text /
+must 3 Find:
+text needle
+key enter
+must 5 page 3, 1 of 2 matches
+key b
+must 5 page 14 of 30
+key x
+wait 0.7
+text /peek @FX@/Harbour readings.xlsx
+key enter
+must 9 sheet 1 of 3
+must 3 b: back to Harbour survey
+text g
+must 3 Row:
+text 500
+key enter
+must 5 ┃ *500  Pier
+must 2 b: back to Readings, row 2
+key b
+must 5 ┃ *2  Pier 2
+key b
+must 6 page 14 of 30
+must 2 w: forward to Harbour readings

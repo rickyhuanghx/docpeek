@@ -1,0 +1,23 @@
+# 220 60
+begin
+text Reply with exactly this one line and use no tools: The paper is @FX@/Harbour notes.docx
+key enter
+must 40 Peek at +Harbour notes
+text /peek into the paper you just showed me
+key enter
+must 12 Peek opened Harbour notes.docx, which was named in this chat
+must 6 section 1 of 5
+text Again exactly one line and no tools: The deck is @FX@/Harbour deck.pptx
+key enter
+must 40 Peek at +Harbour deck
+text /peek the notes you showed me
+key enter
+must 12 Peek opened Harbour notes.docx, which was named in this chat. Press b for the others
+text /peek the pdf you showed me
+key enter
+must 9 Choose one in the panel
+must 6 Named in this chat
+must 40 (│ +Claude suggests +(█|▐|$| )|Claude found)
+never could not be asked
+key esc
+wait 1

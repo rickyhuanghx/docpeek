@@ -1,0 +1,28 @@
+# 220 60
+begin
+text /peek @FX@/Harbour deck.pptx
+key enter
+must 12 slide 1 of 13
+must 4 open in PowerPoint
+click open in PowerPoint
+opener 5 Harbour deck.pptx
+ensure c show notes
+never Pause here
+key c
+must 3 Pause here
+key j
+must 3 slide 2 of 13
+text /
+must 3 Find:
+text needle
+key enter
+must 5 slide 8, 1 of 1 match
+must 2 needle hides in the notes
+key h
+must 3 13 slides
+must 2 13 +\(no title\)
+key esc
+must 3 next slide
+key c
+wait 0.6
+never Pause here

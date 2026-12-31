@@ -1,0 +1,17 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+wait 0.6
+key end
+wait 0.6
+must 2 Go on to page 15
+key down
+must 5 page 15 of 30
+must 2 page 15 {3}
+key pgdn
+wait 0.4
+wheel 3
+must 3 page 16 of 30
+lag down 12

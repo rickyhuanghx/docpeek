@@ -1,0 +1,15 @@
+# 220 60
+begin
+text /peek @FX@/Harbour readings.xlsx
+key enter
+must 12 sheet 1 of 3
+wait 0.6
+never Remarks
+text /
+must 3 Find:
+text needle
+key enter
+must 5 row 300, 1 of 1 match
+must 3 ┃ *300 .*a lighthouse needle
+key enter
+must 3 Remarks +a lighthouse needle

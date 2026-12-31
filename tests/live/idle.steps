@@ -1,0 +1,15 @@
+# 220 60
+begin
+text /peek timer 0.05
+key enter
+must 9 closes after 0.05 idle minutes
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 next page
+wait 2
+key j
+wait 2
+must 1 page 2 of 30
+wait 4
+never next page
+must 3 Peek closed after

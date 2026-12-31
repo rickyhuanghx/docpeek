@@ -1,0 +1,34 @@
+# 220 60
+begin
+text /peek @FX@/Harbour notes.docx
+key enter
+must 12 section 1 of 5
+wait 0.6
+text /
+must 3 Find:
+text against the
+must 4 4 matches in 4 sections
+must 2 section 2 +.*Check Alpha against the log
+never next section
+text  zz
+must 4 no matches
+key bksp bksp bksp
+must 4 4 matches in 4 sections
+key down down down enter
+must 5 section 4, 3 of 4 matches
+must 2 Reviewer\s+Check Gamma against the log
+key a
+must 3 4 matches in 4 sections
+must 2 Enter goes there
+key down enter
+must 5 section 5, 4 of 4 matches
+key b
+must 5 section 1 of 5
+text /
+must 3 Find:
+text needle
+must 4 2 matches in 2 sections
+key esc
+must 3 section 1 of 5
+never 2 matches
+must 2 next section

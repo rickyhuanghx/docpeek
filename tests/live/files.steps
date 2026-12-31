@@ -1,0 +1,30 @@
+# 220 60
+begin
+text /peek files
+key enter
+must 12 Recent files
+wait 1.5
+text 4
+wait 2
+never  PDF {4,}
+text /
+must 3 Search:
+text @FX@/Harbour deck.pptx
+key enter
+must 6 Files matching
+must 2 ┃Harbour deck
+key o
+opener 5 Harbour deck.pptx
+key enter
+must 6 slide 1 of 13
+key f
+must 6 Recent files
+key esc
+must 4 slide 1 of 13
+text f
+must 6 Recent files
+text /
+must 3 Search:
+text /no/such/file.pdf
+key enter
+must 5 There is no file at /no/such/file.pdf

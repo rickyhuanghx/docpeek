@@ -1,0 +1,24 @@
+# 200 58
+begin
+text /peek @FX@/Harbour letter.docx
+key enter
+must 12 part 1 of 1
+must 3  {9}A harbour letter whose title is so long that it
+must 2  {24,}By its style
+must 2  {5}Taken back
+must 2  {40,}28 December 2026
+ensure c show comments
+must 2 \scomment\s
+key c
+must 3 \sReviewer\s Is this right\?
+key x
+wait 0.8
+text /peek @FX@/Harbour article.pdf
+key enter
+must 9 page 1 of 1
+must 2  {24,}A\. Writer
+text /
+must 3 Find:
+text harbour study
+key enter
+must 5 1 of 1 match

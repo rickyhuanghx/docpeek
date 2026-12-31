@@ -1,0 +1,13 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+wait 0.6
+text /
+must 3 Find:
+fast 0.13 n e e d l e bksp bksp bksp bksp bksp bksp n e e d l e space s i t s
+must 4 2 matches on 2 pages
+must 1 Find: needle sits
+key enter
+must 5 page 3, 1 of 2 matches

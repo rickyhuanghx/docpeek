@@ -1,0 +1,15 @@
+# 220 60
+begin
+text /peek @FX@/Frozen rows.xlsx
+key enter
+must 12 sheet 1 of 1
+must 3 (?s) 1  Harbour totals.* 2  Checked weekly.* 3  Updated in March.* 4  Place.* 5  Station +Days.* 6  Pier 1 
+key end
+wait 0.6
+must 3 (?s) 1  Harbour totals.* 5  Station +Days.* 94  Pier 89 
+text /
+must 3 Find:
+text Pier 40
+key enter
+must 5 row 45, 1 of 1 match
+must 3 ┃ *45  Pier 40

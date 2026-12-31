@@ -1,0 +1,61 @@
+# 73 40
+begin
+text /peek
+key enter
+must 9 Search:
+must 9 Recent files
+wait 1
+key esc
+wait 1
+never Search:
+never find a file
+text /peek
+key enter
+must 9 Search:
+fast 0.04 h a r b o u r space o x v r
+wait 3
+must 2 Search: harbour oxvr
+opener 1 \A\Z
+key esc
+wait 1.2
+must 4 find a file
+never Search:
+key esc
+wait 1
+never find a file
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+key j
+must 3 page 2 of 30
+key x
+wait 0.8
+never next page
+text /peek
+key enter
+must 9 Search:
+must 3 Last opened
+must 3 Harbour survey
+key down
+wait 0.4
+key enter
+must 6 page 2 of 30
+text /peek
+key enter
+must 9 Search:
+wait 0.5
+key esc
+must 5 page 2 of 30
+text /peek
+key enter
+must 9 Search:
+wait 0.5
+key enter
+wait 1.2
+must 4 find a file
+never Search:
+key enter
+must 6 page 2 of 30
+key x
+wait 0.8
+never next page

@@ -1,0 +1,19 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+wait 0.6
+text /
+must 3 Find:
+text the
+must 5 1,350 matches on 30 pages
+must 2 These are the first 100
+key enter
+must 5 page 1, 1 of 1,350 matches
+key p
+must 5 page \d+, 500 of 1,350 matches
+key a
+must 4 These are 401 to 500
+key esc
+must 4 500 of 1,350 matches

@@ -1,0 +1,17 @@
+# 220 60
+begin
+text /peek @FX@/nothing.pdf
+key enter
+must 9 There is no file at
+text /peek timer 7
+key enter
+must 9 closes after 7 idle minutes
+text /peek help
+key enter
+must 9 your files, with a search field
+text /peek zzqqxx
+key enter
+must 9 No file is called that
+must 9 Files matching "zzqqxx"
+must 40 (Claude found none|│ +Claude suggests +)
+never could not be asked

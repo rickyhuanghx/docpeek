@@ -1,0 +1,33 @@
+# 220 60
+begin
+text /peek "@FX@/Harbour survey.pdf"
+key enter
+must 12 page 1 of 30
+wait 0.6
+text /
+must 3 Find:
+text NEEDLE
+key enter
+must 5 page 3, 1 of 2 matches
+never Find:
+must 2 needle sits here
+key n
+must 4 page 9, 2 of 2 matches
+key n
+must 4 page 3, 1 of 2 matches
+key p
+must 4 page 9, 2 of 2 matches
+text e
+wait 0.6
+never of 2 matches
+text /
+must 3 Find:
+key esc
+wait 0.6
+never Find:
+must 2 next page
+text /
+must 3 Find:
+text zzqq
+key enter
+must 5 "zzqq" is not in this file

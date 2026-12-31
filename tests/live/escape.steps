@@ -1,0 +1,27 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 page 1 of 30
+wait 0.6
+fast 0.03 / esc
+wait 0.8
+gone 3 Find:
+must 2 next page
+text /
+must 3 Find:
+text needle
+key enter
+must 5 page 3, 1 of 2 matches
+key esc
+wait 0.6
+gone 3 of 2 matches
+must 2 page 3 of 30
+must 2 next page
+key f
+must 6 Recent files
+key esc
+must 5 page 3 of 30
+key esc
+wait 0.8
+gone 3 next page

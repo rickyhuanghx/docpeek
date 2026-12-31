@@ -1,0 +1,7 @@
+# 73 40
+begin
+text /peek
+fast 0.05 enter h a r b o u r space o x v r
+wait 3
+must 6 Search:
+opener 1 \A\Z

@@ -1,0 +1,54 @@
+# 220 60
+begin
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 12 next page
+wait 0.4
+key x
+wait 0.7
+gone 3 next page
+never ❯.x
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 next page
+wait 0.3
+key x
+wait 0.7
+gone 3 next page
+never ❯.x
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 next page
+wait 0.3
+key x
+wait 0.7
+gone 3 next page
+never ❯.x
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 next page
+wait 0.3
+key x
+wait 0.7
+gone 3 next page
+never ❯.x
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 next page
+wait 0.3
+key x
+wait 0.7
+gone 3 next page
+never ❯.x
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 next page
+wait 0.3
+key x
+wait 0.7
+gone 3 next page
+never ❯.x
+text /peek @FX@/Harbour survey.pdf
+key enter
+must 9 next page
+wait 0.3

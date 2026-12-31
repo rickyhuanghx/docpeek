@@ -1,0 +1,40 @@
+# 220 60
+begin
+text /peek @FX@/Harbour readings.xlsx
+key enter
+must 12 sheet 1 of 3
+must 3 rows 1 to 200 of 620
+must 2 4 Jan 2026 +1\.73 +-2\.0% +USD 3,601\.50 +TRUE
+wait 0.6
+key down down enter
+must 3 Readings, row 4
+must 2 Sensor 14 +4\.2
+key j
+must 3 Readings, row 5
+key esc
+must 3 next sheet
+must 2 ┃ +5 
+key right
+must 3 Remarks
+key left
+must 3 Checked
+text ]
+must 5 rows 201 to 400 of 620
+text [
+must 5 rows 1 to 200 of 620
+text g
+must 3 Row:
+text 500
+key enter
+must 5 \D500  Pier
+key j
+must 4 sheet 2 of 3
+must 2 港口一号 +41\.5
+must 2 =SUM
+key j
+wait 0.6
+must 2 sheet 2 of 3
+key h
+must 3 Old \(hidden\)
+key down enter
+must 5 kept +hidden

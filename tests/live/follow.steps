@@ -1,0 +1,15 @@
+# 220 60
+begin
+copy @FX@/Harbour notes.docx|@DIR@/moving.docx
+text /peek @DIR@/moving.docx
+key enter
+must 12 section 1 of 5
+wait 0.6
+key j
+must 3 section 2 of 5
+sh sleep 1; uv run -q --with python-docx python -c "import docx; d=docx.Document('@DIR@/moving.docx'); d.paragraphs[3].insert_paragraph_before('Freshly written line.'); d.save('@DIR@/moving.docx')"
+must 8 The file changed
+must 3 Freshly written line
+must 2 section 2 of 5
+wait 6.5
+never The file changed

@@ -1,0 +1,16 @@
+# 220 60
+begin
+text /peek @FX@/Harbour notes.docx
+key enter
+must 12 section 1 of 5
+must 3 4 comments
+wait 0.6
+key j
+must 3 section 2 of 5
+ensure c show comments
+must 2 \scomment\s
+key c
+must 3 Reviewer\s+Check Alpha
+key h
+must 3 5 headings
+must 2 Gamma
