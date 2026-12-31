@@ -6,7 +6,7 @@ names=("$@"); [ $# -eq 0 ] && for f in "$here"/live/*.steps; do names+=("$(basen
 uv run -q --with openpyxl==3.1.5 --with python-pptx==1.0.2 --with python-docx==1.2.0 --with fpdf2==2.9.0 python "$here/fixtures.py" "$work/fx" || exit 1
 one() {
   d=$work/$1; mkdir -p "$d/run"; bash "$here/copy.sh" "$d/m" "peek-test-$1" 2> "$work/$1.err" || return; read -r _ cols rows < "$here/live/$1.steps"
-  sed -e 1d -e "s#^text /peek#text /peektest#; s#@FX@#$work/fx#g; s#@DIR@#$d/run#g; s#@MOD@#$d/m#g" "$here/live/$1.steps" |
+  sed -e 1d -e "s#^text /peek#text /peektest#; s#@FX@#$work/fx#g; s#@DIR@#$d/run#g; s#@MOD@#$d/m#g; s#@TESTS@#$here#g" "$here/live/$1.steps" |
     MOD=$d/m RUN_IN=$d/run uv run -q --with pyte==0.8.2 --with pillow==12.1.0 python "$here/drive.py" "$cols" "$rows" "$work/$1.log" 2>> "$work/$1.err"
 }
 k=0; for n in "${names[@]}"; do one "$n" & k=$((k+1)); [ $((k % ${AT_ONCE:-6})) -eq 0 ] && wait; done; wait

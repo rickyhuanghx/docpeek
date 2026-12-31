@@ -1,10 +1,12 @@
 # docpeek
 
-Read PDF, Word, Excel and PowerPoint files beside your Claude Code chat.
+Read PDF, Word, Excel and PowerPoint files beside your Claude Code chat, and see what Claude changed in your Word files.
 
 ![Claude names a draft, and one click opens it as a page beside the chat. A word is found in it, and then a spreadsheet is opened from the list of files.](docs/demo.gif)
 
 Claude keeps naming documents, and a terminal can't show them to you. With docpeek you click the name and the page opens next to the conversation, with its headings and comments. You can search inside it, jump to a page, and go back to where you were. If you can't remember what a file is called, describe it. `/peek my newest essay` works.
+
+When Claude edits a Word file, the page opens at the first change. New words are highlighted, the old ones are crossed out next to them, and `n` goes to the next.
 
 It runs on a Mac. It only reads files and never changes them.
 
@@ -43,6 +45,7 @@ A mod runs with your own permissions, like any program you install. This one is 
 | `/peek timer 10` | sets how many idle minutes pass before it closes (`off` to keep it open) |
 | `/peek offers off` | stops the line above the prompt |
 | `/peek suggestions off` | never sends Claude a list of file names |
+| `/peek changes off` | stops marking what changed, and forgets the earlier versions |
 
 When Claude names a file in an answer, and the file exists, a line above the prompt offers it. You can look at it from there or open it in its app.
 
@@ -70,6 +73,7 @@ The panel shows the keys that apply to the file in view.
 | Space, arrows, wheel | scroll |
 | `/` | find |
 | `n` `p` `a` `e` | next match, previous match, all matches, end the search |
+| `n` `p` `d` | in a file that changed: next change, previous change, hide or show the marks |
 | `b` `w` | back to where you jumped from, forward again |
 | Escape | one step back; closes the panel when there is none left |
 | `g` | go to a page, slide or row |
@@ -79,6 +83,16 @@ The panel shows the keys that apply to the file in view.
 | `s` | in a list of files, ask Claude which ones you may mean |
 | `m` | bigger or smaller |
 | `x` | close |
+
+## What changed
+
+Ask Claude to edit a Word file, and the line above the prompt says how many changes there are: `Peek at Draft.docx, 3 changes`. Open it and you are at the first one. The change you are at is in full colour and the others are paler. `d` hides the marks, so that you can read the page as it now is, and brings them back. A file that is already open in the panel shows the marks within a few seconds of being saved.
+
+You see what the last round changed, where a round is one prompt and everything Claude did about it. What you typed in Word yourself between two prompts isn't counted as Claude's.
+
+To know what changed, docpeek has to have read the file before the edit. It does that when you or Claude first name the file, in a prompt, an answer or a command, or when you open it in the panel. If a script edits a file that nothing has named, there is nothing to compare with and no marks appear. The same goes for a new copy under another name, and for a file longer than about a million characters.
+
+Only words are compared. A new font, a new comment or a moved picture doesn't count, and a paragraph that was moved shows as taken out in one place and new in the other. Excel, PowerPoint and PDF files are read again when they change, but not marked.
 
 ## Finding things
 
@@ -119,6 +133,8 @@ A document can be made to do harm, so docpeek treats every file as if it had bee
 
 The only things docpeek sends anywhere are the words you typed and the list of file names described under "Describing a file". They go to Claude through your own account. docpeek has no server and collects nothing. It keeps your settings, and the paths of the last 100 files you opened with your place in each, in one file under `~/.claude/plugins/store/`. While a file is open in the panel, its text is in Claude Code's memory, where another mod you have installed could read it.
 
+To show what changed, docpeek looks at your prompts and at the commands Claude runs, only for the names of Word files, and reads the files they name. It keeps the words of up to 12 of them in its own memory. They are never written to disk or sent anywhere, and they are gone when you close Claude Code. `/peek changes off` stops this and forgets what was kept.
+
 Some risk is left. Apple's PDFKit reads the PDFs and Python's XML parser reads the Office files, so keep macOS and Python up to date. To report a problem, see [SECURITY.md](SECURITY.md).
 
 ## What it does not do
@@ -136,7 +152,8 @@ Some risk is left. Apple's PDFKit reads the PDFs and Python's XML parser reads t
 bash tests/run.sh                 # every live test, each in its own real terminal, on made-up files
 bash tests/run.sh pdf sheet       # some of them
 AT_ONCE=3 bash tests/run.sh       # fewer at a time, for a busy Mac: keys get lost there, and tests that pass alone can fail
-claude plugin test .              # the line above the prompt, files from the chat, Claude's suggestions, how a match is placed, and the pages
+claude plugin test .              # the line above the prompt, files from the chat, Claude's suggestions, how a match is placed, the pages, and the changes
+python3 tests/changed.py          # what counts as a change between two versions
 python3 tests/named.py            # how files are recognised in an answer
 python3 tests/found.py DIR        # what a search and the readers return, on the files tests/fixtures.py made in DIR
 python3 tests/hostile.py          # files made to do harm, disguised links, and the lock on the reader
@@ -145,9 +162,11 @@ python3 tests/smoke.py 100        # reads a sample of 100 files of each kind on 
 
 Claude Code writes the types that `tsconfig.json` points to when it loads the mod from this folder, for example with `claude --plugin-dir .`.
 
-`tests/run.sh` needs [uv](https://docs.astral.sh/uv/) and a signed-in Claude Code. It never starts an app: `tests/copy.sh` makes a copy of the mod with a stand-in that records what would have been opened. The `chat`, `suggest` and `missing` tests ask the real model. `tests/cross.py xlsx 50` compares the readers with openpyxl, python-pptx and python-docx on your own files.
+`tests/run.sh` needs [uv](https://docs.astral.sh/uv/) and a signed-in Claude Code. It never starts an app: `tests/copy.sh` makes a copy of the mod with a stand-in that records what would have been opened. The `chat`, `changed`, `suggest` and `missing` tests ask the real model. `tests/cross.py xlsx 50` compares the readers with openpyxl, python-pptx and python-docx on your own files.
 
-`WINDOW=dark` before `tests/shots.sh` takes its pictures in a dark window. The panel remembers your place by counting rows, so any row drawn on a page has to be counted in `arrange` too.
+`WINDOW=dark` before `tests/shots.sh` takes its pictures in a dark window. The panel remembers your place by counting rows, so any row drawn on a page has to be counted in `arrange` too, the crossed-out ones included.
+
+Claude changes a Word file with a command or a script, never with its Edit tool, so `keepNamed` reads the words of a file as soon as a prompt or a command names it. The command doesn't wait for that. If the file is saved while it is being read, that reading is thrown away.
 
 Three things about the engine are easy to trip over. A key waits 50 ms for its hook and then does its default, so `ui.key` decides from memory and never reads state first. The focus is kept by counting buttons from the top, so text fields stand above every button, and `moveTo` gives the focus again once a new screen is drawn. And a letter typed before a field is drawn would press the button it is the hotkey of, so `early` holds such letters and puts them in the field. A new button with a hotkey needs a line in `HOTKEYS`.
 

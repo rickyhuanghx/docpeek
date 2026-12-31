@@ -42,6 +42,7 @@ def shot(path):
                 use=g if ord(c.data[0])>0x2000 and c.data not in '\u2018\u2019\u201c\u201d\u2013\u2014\u2026' else f
                 dr.text((X,y*ch),c.data,font=use,fill=fg,stroke_width=1 if c.bold else 0,stroke_fill=fg)
             if c.underscore: dr.line((X,y*ch+ch-3,X+cw,y*ch+ch-3),fill=fg)
+            if c.strikethrough: dr.line((X,y*ch+ch//2+1,X+cw,y*ch+ch//2+1),fill=fg,width=2)
     im.save(path)
 t0=time.time(); typed=''
 try:

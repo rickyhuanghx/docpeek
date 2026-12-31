@@ -21,6 +21,8 @@ docpeek opens files that other people made, so these are the cases that matter m
 
 `document()` decides whether a path may be shown or opened, by what it leads to rather than what it is called. `tools/readers/common.py` holds the limits on size, time, memory and the numbers a file may give. Parts of an Office file that declare a document type are refused, which rules out entity attacks.
 
+To tell what changed in a Word file, docpeek hooks every tool call. It looks for names of Word files in what the tool was given and passes the call on as it was, without waiting: it can't change, delay or refuse a command. The words it keeps to compare with stay in the mod's own memory, up to 12 files and about 8 million characters, until Claude Code closes or `/peek changes off` is typed. Comparing two versions has a limit on its work, so a file made to be slow to compare is shown as replaced.
+
 The panel never puts text from a file into a command line that a shell reads. Of what Claude answers when it is asked which file you mean, only numbers on the list it was given count, and nothing opens until you choose.
 
 `python3 tests/hostile.py python3 /usr/bin/python3` tries all this out on made-up files.

@@ -140,6 +140,24 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
         check('%s %s, %s' % (job[1], os.path.basename(job[2]), job[0]), 'stopped' not in said and took < 23 and most < 1500 and wide < 100 and not odd,
               '%.1fs %d MB  %s' % (took, most, said.get('stopped') or said.get('error') or 'read'))
 
+# ---- an earlier version made to be slow to compare, or to say more than fits
+word('many paragraphs.docx', ''.join(para % ('line %d of many' % k) for k in range(20000)))
+word('one long paragraph.docx', para % ('ab cd ' * 150000))
+long = [('its paragraphs back to front', 'many paragraphs.docx', ['line %d of many' % k for k in range(20000)][::-1]), ('nothing in common', 'many paragraphs.docx', ['x%d y%d' % (k, k) for k in range(20000)]),
+        ('the same words out of step', 'one long paragraph.docx', ['cd cd ab ' * 100000]), ('a million empty paragraphs', 'many paragraphs.docx', [''] * 1_000_000)]
+jobs = [(python, title, name, was) for python in pythons for title, name, was in long]
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    for (python, title, name, _), (said, took, most) in zip(jobs, pool.map(lambda job: run(job[0], 'load', at(job[2]), '--was', '1', text=json.dumps({'texts': job[3]})), jobs)):
+        size = len(json.dumps(said.get('blocks')))
+        check('an earlier version: %s, %s' % (title, python), said.get('changes') and took < 15 and most < 1500 and (size < 400_000 or 'long paragraph' in name), '%.1fs %d MB, %d characters' % (took, most, size))
+for python in pythons:
+    named = 'cd "%s"; cd /net/elsewhere; cat "characters that move the cursor.docx" "very deep.docx" "huge when unpacked.docx" "a very wide table.docx" /net/x/y.docx' % work
+    said, took, _ = run(python, 'texts', text=json.dumps({'text': named}), cwd='/')
+    # Those that cannot be read are passed over, no other computer is asked, and nothing is kept that could move the cursor.
+    kept = [os.path.basename(f['path']) for f in said.get('files', [])]
+    check('words are kept of files a command names, %s' % python, sorted(kept) == ['a very wide table.docx', 'characters that move the cursor.docx'] and took < 20
+          and not re.search('[\u202a-\u202e\u2066-\u2069\u200b\U000e0000-\U000e007f]', json.dumps(said, ensure_ascii=False)), '%.1fs %s' % (took, kept))
+
 # ---- names that are not what they say, in the folder Claude Code is open in
 folder = at('project'); os.makedirs(folder); inside = lambda name: os.path.join(folder, name)
 open(inside('payload.command'), 'w').write('#!/bin/sh\n'); os.chmod(inside('payload.command'), 0o755)

@@ -3,8 +3,9 @@ import type { EngineInterface, Register, RenderChildren, UiScrollArgs } from 'cl
 
 import type { Block, Doc, FileRow, Filter, Hit, Kind, Named, Place, Search, Spot, Stop, Trail, View } from '../types'
 import { layout, letters as letterOf, line as lineOf, nameOf } from './grid'
-import { MEASURE, arrange, between, broken, cells, contents, fit, keyOf, locate, marked, paper, plain, tag, wrapped } from './text'
+import { MEASURE, arrange, between, broken, cells, changeAt, contents, edited, fit, keyOf, keyOfChange, locate, marked, paper, plain, tag, wrapped } from './text'
 import type { Drawn, Placed, Row } from './text'
+import { type Words, keeper, naming as namingWord } from './changes'
 import { type ChatFile, meantBy, naming as linesNaming, pointing, SHOWN } from './chat'
 import { PICKS, picksOf, question, together } from './suggest'
 import type { Candidate } from './suggest'
@@ -23,13 +24,13 @@ const FILTERS: [Filter, string][] = [['all', 'all'], ['pdf', 'PDF'], ['word', 'W
 
 const EMPTY: View = {
   screen: 'files', filter: 'all', query: '', files: [], inside: [], insideOf: 0, picks: [], isAsked: false, chat: [], typed: '', doc: null, last: null, search: null, seek: null, isLooking: false, asking: null, field: 0, preset: '',
-  left: 0, row: null, isNoted: false, isFull: false, isNarrow: false, note: null, turn: 0,
+  left: 0, row: null, isMarked: true, change: -1, isNoted: false, isFull: false, isNarrow: false, note: null, turn: 0,
 }
-const view = atom({ plugin: 'docpeek', key: 'view' } as const, EMPTY, { shape: 'view-6' })
+const view = atom({ plugin: 'docpeek', key: 'view' } as const, EMPTY, { shape: 'view-7' })
 const spot = atom({ plugin: 'docpeek', key: 'spot' } as const, { u: 1, k: -1 } as Spot, { shape: 'spot-1' })
 /** The way back, and the way forward again after a step back. */
 const trail = atom({ plugin: 'docpeek', key: 'trail' } as const, { past: [], ahead: [] } as Trail, { shape: 'trail-1' })
-const named = atom({ plugin: 'docpeek', key: 'named' } as const, { files: [], isShown: false } as Named, { shape: 'named-2' })
+const named = atom({ plugin: 'docpeek', key: 'named' } as const, { files: [], isShown: false } as Named, { shape: 'named-3' })
 /** File ending -> the app that opens it. */
 const apps = atom({ plugin: 'docpeek', key: 'apps' } as const, {} as Record<string, string>, { shape: 'apps-1' })
 
@@ -67,7 +68,7 @@ const holding = () => (early !== null && Date.now() - early.at < 2000 ? early : 
 const FIELDS: Record<string, 'find' | 'goto' | 'name'> = { search: 'find', goto: 'goto', name: 'name' }
 /** The hotkeys that are letters or figures, by their button: in the full window a held key is known only by what it pressed. */
 const HOTKEYS: Record<string, string> = {
-  open: 'o', look: 'v', reveal: 'r', copy: 'y', next: 'j', prev: 'k', goto: 'g', contents: 'h', notes: 'c', files: 'f', all: 'f', back: 'b', forward: 'w',
+  open: 'o', look: 'v', reveal: 'r', copy: 'y', marks: 'd', 'change-next': 'n', 'change-prev': 'p', next: 'j', prev: 'k', goto: 'g', contents: 'h', notes: 'c', files: 'f', all: 'f', back: 'b', forward: 'w',
   aside: 'b', size: 'm', close: 'x', 'hit-next': 'n', 'hit-prev': 'p', 'hit-all': 'a', 'hit-end': 'e', 'kind-all': '1', 'kind-pdf': '2', 'kind-word': '3', 'kind-sheets': '4', 'kind-slides': '5',
   ask: 's', 'rows-next': ']', 'rows-prev': '[', right: '.', left: ',', search: '/', name: '/',
 }
@@ -190,6 +191,11 @@ const LISTED = 100
  */
 const PAGE = { ink: 'text', paper: 'inverseText', desk: 'userMessageBackground' } as const
 const NOTE = { color: '#6b5200', backgroundColor: '#fff0b3' } as const
+/** What is new and what went, in the theme's colors for a change: strong in the change in view, pale in the others. */
+const EDIT = {
+  1: { backgroundColor: 'diffAdded' }, [-1]: { backgroundColor: 'diffRemoved', strikethrough: true },
+} as const
+const PALE = { 1: { backgroundColor: 'diffAddedDimmed' }, [-1]: { backgroundColor: 'diffRemovedDimmed', strikethrough: true } } as const
 
 async function helper<T>($: EngineInterface, args: string[], input?: unknown): Promise<T & { error?: string }> {
   const { CLAUDE_PLUGIN_ROOT: root } = await $.process.hookEnv()
@@ -305,6 +311,63 @@ const stampOf = async ($: EngineInterface, path: string) => {
   return `${Math.floor(stat.mtimeMs)}:${stat.size}`
 }
 
+// ---- earlier versions of Word files, to tell what changed
+
+const kept = keeper()
+/** The readings under way, how many there have been, and which files the lines read before named. */
+const readings = new Set<Promise<unknown>>()
+let reading = 0
+const linesRead = new Map<string, string[]>()
+/** Whether Claude is at work on a prompt: what is sent meanwhile belongs to the same round. */
+let isWorking = false
+
+/** `/peek changes off`: then nothing is kept to tell changes by. */
+const isKeepOff = async ($: EngineInterface) => (await $.store.get('isKeepOff')) === true
+
+async function keep($: EngineInterface, what: { paths?: string[]; text?: string; have?: string[]; most?: number }, isAsked: boolean) {
+  const read = ++reading
+  const said = helper<{ files: Words[]; named: string[] }>($, ['texts'], what).catch(() => null)
+  readings.add(said)
+  const found = await said
+  readings.delete(said)
+  if (!found?.files || (await isKeepOff($))) return []
+  kept.take(found.files, read, isAsked)
+  if (isAsked) for (const path of found.named) Object.assign(kept.all.get(path) ?? {}, { isAsked })
+  return found.named
+}
+
+/** Reads the Word files a prompt or a command names, before Claude changes them. Nothing waits for it. */
+async function keepNamed($: EngineInterface, input: unknown, isAsked = false) {
+  const text = namingWord(input)
+  if (text === '' || (await isKeepOff($))) return
+  const had = linesRead.get(text)
+  if (!isAsked && had?.every(path => kept.all.has(path))) return
+  linesRead.set(text, await keep($, { text, have: [...kept.all.keys()] }, isAsked))
+  if (linesRead.size > 100) linesRead.delete(linesRead.keys().next().value!)
+}
+
+async function keepOpened($: EngineInterface, path: string) {
+  const one = kept.all.get(path)
+  if (one) one.isAsked = true
+  else if (!(await isKeepOff($))) await keep($, { paths: [path] }, true)
+}
+
+/** Reads again those that were saved since. */
+async function recheck($: EngineInterface) {
+  await Promise.all(readings)
+  const late: string[] = []
+  for (const [path, one] of kept.all) if ((await stampOf($, path).catch(() => one.now.stamp)) !== one.now.stamp) late.push(path)
+  if (late.length) await keep($, { paths: late, most: late.length }, false)
+}
+
+/** Whether a file has changes the person has not been shown. */
+async function hasNews($: EngineInterface, path: string) {
+  if (!kept.all.has(path)) return false
+  await recheck($)
+  const one = kept.all.get(path)
+  return one !== undefined && one.was !== null && !one.isSeen
+}
+
 const flags = (aim: Aim) => Object.entries(aim).flatMap(([name, n]) => (n === undefined ? [] : [`--${name}`, String(n)]))
 
 async function load($: EngineInterface, path: string, aim: Aim): Promise<Loaded> {
@@ -316,7 +379,19 @@ async function load($: EngineInterface, path: string, aim: Aim): Promise<Loaded>
       if (!doc.error && holds(doc, aim.around)) return doc
     }
   }
-  return { ...(await helper<Doc>($, ['load', path, ...flags(aim)])), stamp }
+  return { ...(await fetchPart($, path, aim, stamp)), stamp }
+}
+
+/** A window of a file, with what changed in it where an earlier version is known. */
+async function fetchPart($: EngineInterface, path: string, aim: Aim, stamp: string): Promise<Doc & { error?: string }> {
+  const one = kept.all.get(path)
+  if (one && one.now.stamp !== stamp) await recheck($)
+  const was = kept.all.get(path)?.was
+  if (was) {
+    const doc = await helper<Doc>($, ['load', path, ...flags(aim), '--was', '1'], { texts: was.texts }).catch(() => null)
+    if (doc && !doc.error) return doc
+  }
+  return helper<Doc>($, ['load', path, ...flags(aim)])
 }
 
 /** Whether a page is at hand with something after it, so that it can stand at the top. */
@@ -328,7 +403,7 @@ function fetchAhead($: EngineInterface, doc: Doc) {
     ? doc.grid.to < doc.grid.rowsTotal ? { sheet: doc.grid.at, start: doc.grid.to + 1 } : null
     : doc.to < doc.total ? { around: doc.to } : null
   if (!aim) return
-  const next = helper<Doc>($, ['load', doc.path, ...flags(aim)]).then(said => ({ ...said, stamp: doc.stamp }))
+  const next = fetchPart($, doc.path, aim, doc.stamp).then(said => ({ ...said, stamp: doc.stamp }))
   const mine = { path: doc.path, stamp: doc.stamp, aim, doc: next }
   next.catch(() => { if (ahead === mine) ahead = null })
   ahead = mine
@@ -355,10 +430,14 @@ async function show($: EngineInterface, path: string, { to = null, words, line =
   const before = await read($, view)
   const isSame = before.doc?.path === doc.path
   const isSameSheet = isSame && before.doc?.grid?.at === doc.grid?.at
+  const one = kept.all.get(doc.path)
+  if (one && doc.changes?.length && (await isOpen($))) one.isSeen = true
   await change($, v => ({
     ...v, screen: 'doc' as const, doc, asking: null, note: line, row: null, seek: null, typed: '', isLooking: false,
     left: isSameSheet ? v.left : 0, search: isSame ? v.search : null,
+    isMarked: !one?.isHidden, change: isSame && before.doc?.stamp === doc.stamp ? v.change : -1,
   }))
+  if (doc.kind === 'word') void keepOpened($, doc.path).catch(() => undefined)
   const first = doc.grid ? { u: doc.grid.at, k: doc.grid.from } : { u: doc.from, k: -1 }
   const at = to === 'end' ? { u: doc.to, k: -1 } : (to ?? first)
   await update($, spot, () => at)
@@ -700,6 +779,8 @@ const leadBack = ($: EngineInterface, query: string) =>
   tread($, ({ past, ahead }) => ({ past: [...past, { path: null, name: query, where: '', u: 0, k: 0, left: 0, query, filter: 'all' as const }], ahead }))
 
 async function openFile($: EngineInterface, path: string) {
+  // One that changed opens at the first change, not where the person last was.
+  if ((await hasNews($, path)) && (await show($, path, { isQuiet: true })) && now.doc?.changes?.length) return toChange($, 0)
   const place = (await places($))[path]
   await (place ? openAt($, path, place) : show($, path))
 }
@@ -880,12 +961,53 @@ async function reveal($: EngineInterface, doc: Doc, c: number) {
   if (!sheet.shown.some(one => one.c === c)) await change($, was => ({ ...was, left: grid.columns.indexOf(c) }))
 }
 
-async function toBlock($: EngineInterface, block: Block) {
+const toBlock = ($: EngineInterface, block: Block) => toPlace($, block, keyOf(block), 'hit-next')
+
+/** To what is drawn under a key, with the focus on the button that goes on from there. */
+async function toPlace($: EngineInterface, { u, k }: Spot, key: string, button: string) {
   scrolled = null
-  await update($, spot, () => ({ u: block.u, k: block.k }))
-  await moveTo($, 'hit-next')
-  await bring($, { in: PANE, to: { key: keyOf(block) }, block: 'center' })
+  await update($, spot, () => ({ u, k }))
+  await moveTo($, button)
+  const since = acts
+  if (await isOpen($)) await shown($, () => acts === since)
+  // In a table a whole row goes by the name of its first cell.
+  const row = rows.find(one => one.key === key) ?? rows.find(one => one.u === u && one.k === k)
+  if (acts === since) await bring($, { in: PANE, to: { key: row?.key ?? key }, block: 'center' })
   remember($)
+}
+
+/** To one of the changes; `isJump` when it starts from a place worth coming back to. */
+async function toChange($: EngineInterface, at: number, isJump = false) {
+  const mine = ++jumps
+  if (isJump) await leave($)
+  const { doc } = await read($, view)
+  const one = doc?.changes?.[at]
+  if (!doc || !one || mine !== jumps) return
+  if ((one.u < doc.from || one.u > doc.to) && !(await show($, doc.path, { around: one.u, isQuiet: true }))) return
+  if (mine !== jumps) return
+  await change($, v => ({ ...v, change: at, isMarked: true, screen: 'doc' as const, asking: null, note: null }))
+  await toPlace($, one, keyOfChange(one), 'change-next')
+}
+
+/** The change after or before the one in view; the first time, the next one from where the person is. */
+async function stepChange($: EngineInterface, step: 1 | -1) {
+  const { doc, change: at } = await read($, view)
+  const all = doc?.changes ?? []
+  if (!all.length) return
+  if (at >= 0) return toChange($, (at + step + all.length) % all.length)
+  const here = await read($, spot)
+  const next = all.findIndex(one => one.u > here.u || (one.u === here.u && one.k >= here.k))
+  await toChange($, step === 1 ? Math.max(0, next) : next < 1 ? all.length - 1 : next - 1, true)
+}
+
+/** Marks the changes, or shows the file as it now is. */
+async function mark($: EngineInterface, isMarked: boolean) {
+  const { doc } = await read($, view)
+  if (!doc) return
+  const one = kept.all.get(doc.path)
+  if (one) one.isHidden = !isMarked
+  await change($, v => ({ ...v, isMarked, change: -1, note: null }))
+  await land($, doc, await read($, spot))
 }
 
 async function answer($: EngineInterface, text: string) {
@@ -1022,7 +1144,7 @@ async function start($: EngineInterface, columns: number, path: string | null, l
   }))
   if (list === 'home') return home($)
   if (list) await files($, list.query, 'all')
-  else if (path !== null && (await read($, view)).doc?.path !== path) await openFile($, path)
+  else if (path !== null && ((await read($, view)).doc?.path !== path || (await hasNews($, path)))) await openFile($, path)
   else if (path !== null) await change($, v => ({ ...v, screen: 'doc' as const, row: null }))
   const since = acts
   await open($, (await read($, view)).isFull)
@@ -1030,7 +1152,9 @@ async function start($: EngineInterface, columns: number, path: string | null, l
   const v = await read($, view)
   if (acts !== since) return
   if (v.screen === 'files' || !v.doc) return pick($, v.files)
-  await land($, v.doc, await read($, spot))
+  const one = kept.all.get(v.doc.path)
+  if (one && v.doc.changes?.length) one.isSeen = true
+  await (v.change >= 0 && v.screen === 'doc' ? toChange($, v.change) : land($, v.doc, await read($, spot)))
   // The list of recent files takes a second to make, so it is made before it is asked for.
   if (lists.has('all|')) return
   void helper<{ files: FileRow[] }>($, ['recent', 'all']).then(({ files: found }) => {
@@ -1048,6 +1172,7 @@ const HELP = [
   '/peek timer 10        close after 10 idle minutes (or: timer off)',
   '/peek offers off      no line above the prompt when Claude names a file (or: offers on)',
   '/peek suggestions off never send Claude a list of file names (or: suggestions on)',
+  '/peek changes off     do not mark what changed in Word files (or: changes on)',
   '',
   'In the panel, / finds, b goes back to where you jumped from and w forward again. Escape takes one step back, then closes.',
 ].join('\n')
@@ -1093,6 +1218,16 @@ export const register: Register = on => {
       if (isOff) stopAsking()
       return reply(isOff ? 'Peek no longer asks Claude which file you mean, and sends it no file names.' : 'Peek asks Claude which file you mean when no file has your words. It sends file names, folders and dates.')
     }
+    const changes = /^changes\s+(on|off)$/i.exec(args)
+    if (changes) {
+      const isOff = changes[1]!.toLowerCase() === 'off'
+      await $.store.set('isKeepOff', isOff)
+      if (isOff) {
+        kept.all.clear()
+        linesRead.clear()
+      }
+      return reply(isOff ? 'Peek no longer marks what changed, and has forgotten the earlier versions it held.' : 'Peek marks what changes in the Word files this chat is about, from now on.')
+    }
     const isAsking = !isNamed(args) && !(await isAskOff($))
     try {
       if (args === '') {
@@ -1137,11 +1272,23 @@ export const register: Register = on => {
   // ---- files named in the chat
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined && SHOWN.test(e.answer)) {
+    if (e.agentId === undefined) {
+      isWorking = false
       const mine = ++talk
       void (async () => {
-        const { files: found } = await helper<{ files: FileRow[] }>($, ['paths'], { text: e.answer })
-        if (!found?.length || mine !== talk) return
+        await recheck($)
+        const changed = kept.changed()
+        kept.next()
+        const said = SHOWN.test(e.answer) ? (await helper<{ files: FileRow[] }>($, ['paths'], { text: e.answer })).files ?? [] : []
+        for (const file of said) if (file.kind === 'word') void keepOpened($, file.path).catch(() => undefined)
+        // A file only a command named, such as a copy Claude works on, is offered where the answer names it too.
+        const news = changed.filter(one => one.isAsked || said.some(file => file.path === one.file.path)).slice(-3).reverse()
+        const counted = await Promise.all(news.map(async ({ file }) => {
+          const doc = await fetchPart($, file.path, {}, await stampOf($, file.path)).catch(() => null)
+          return { ...file, changes: doc?.changes?.length ?? 0 }
+        }))
+        const found = [...counted, ...said.filter(file => !counted.some(one => one.path === file.path))]
+        if (!found.length || mine !== talk) return
         const isOff = (await $.store.get('isOfferOff')) === true
         const { doc } = await read($, view)
         const isSeen = found.length === 1 && doc?.path === found[0]!.path && (await isOpen($))
@@ -1152,8 +1299,24 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Claude changes a Word file with a command or a script of its own, so the words of one are read as soon as anything names it.
+  on('tool.call', ($, e, next) => {
+    void keepNamed($, e).catch(() => undefined)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   on('prompt.submit', async ($, e, next) => {
     talk++
+    const isFirst = !isWorking
+    isWorking = true
+    void (async () => {
+      if (isFirst) {
+        // What the person changed since the last answer is not Claude's doing.
+        await recheck($)
+        kept.next()
+      }
+      await keepNamed($, e.text, true)
+    })().catch(() => undefined)
     if ((await read($, named)).isShown) await update($, named, now => ({ ...now, isShown: false }))
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -1173,7 +1336,7 @@ export const register: Register = on => {
         <Text dimColor>Peek at</Text>
         {now.files.slice(0, 3).map((file, k) => (
           <Button key={`peek${k}`} plain onPress={async () => { await hide(); await start($, columns, file.path, null) }}>
-            <Text color="claude">{fit(file.name, room)}</Text>
+            <Text color="claude">{fit(file.name, room)}</Text>{file.changes ? <Text dimColor>{`, ${count(file.changes, 'change')}`}</Text> : false}
           </Button>
         ))}
         {now.files.length > 3 && <Text dimColor>{`and ${now.files.length - 3} more`}</Text>}
@@ -1472,7 +1635,7 @@ export const register: Register = on => {
     const facts = [KINDS[doc.kind], doc.size, ...(doc.facts ? [doc.facts] : []), doc.age].join(', ')
     // White above and under the words: a PDF's many pages have less, so that more of each shows.
     const pad = !isPaper ? 0 : doc.kind === 'word' ? 2 : 1
-    const drawn = grid ? null : arrange(doc, width, v.isNoted, pad)
+    const drawn = grid ? null : arrange(doc, width, v.isNoted, pad, v.isMarked)
     const last = drawn?.rows[drawn.rows.length - 1]
     const at = drawn?.rows.find(row => row.u === here.u && row.k === here.k)
     const part = grid
@@ -1609,6 +1772,16 @@ export const register: Register = on => {
         </Box>
       )
     })()
+    // Under all the other buttons: the panel may come to it by itself, and a button put in above the one in focus would move the focus.
+    const news = doc.changes?.length ?? 0
+    const edits = news > 0 && v.asking === null && search === null && (
+      <Box columnGap={2} flexWrap="wrap">
+        {v.isMarked && <Text color="warning">{v.change >= 0 ? `change ${v.change + 1} of ${news}` : count(news, 'change')}</Text>}
+        {v.isMarked && <Button key="change-next" plain hotkey="n" label="next" onPress={() => stepChange($, 1)} />}
+        {v.isMarked && news > 1 && <Button key="change-prev" plain hotkey="p" label="previous" onPress={() => stepChange($, -1)} />}
+        <Button key="marks" plain hotkey="d" label={v.isMarked ? 'hide changes' : `show ${count(news, 'change')}`} onPress={() => mark($, !v.isMarked)} />
+      </Box>
+    )
     const contentsLabel = grid ? 'sheets' : doc.unit === 'slide' ? 'slides' : 'contents'
     const foot = (extra: RenderChildren = null) => {
       const panel = [
@@ -1764,8 +1937,10 @@ export const register: Register = on => {
     /** A match is inverted, and the one in view is in the accent color too. */
     const lit = (hit: number | undefined, block: Block, noted: number) =>
       hit === undefined ? {} : lead && lead.u === block.u && lead.k === block.k && lead.nth === hit && lead.note === noted ? { inverse: true as const, bold: true as const, color: 'claude' as const } : { inverse: true as const }
+    const colorsAt = (at: Spot, side: 0 | 1 | -1) => (v.change >= 0 && changeAt(doc.changes ?? [], at, side) === v.change ? EDIT : PALE)
     const words = (item: Placed) => {
       const { block } = item
+      const colors = colorsAt(block, 0)
       const isHead = block.kind === 'title' || block.kind === 'h1'
       const isSub = /^h[2-9]$/.test(block.kind)
       const look = {
@@ -1776,7 +1951,8 @@ export const register: Register = on => {
       const noted = tag(block, v.isNoted)
       const pieces = [
         ...(item.label === '' ? [] : [{ t: item.label, look: { dimColor: true } }]),
-        ...marked(block, want).map(s => ({ t: s.t, look: { ...(s.b ? { bold: true } : {}), ...(s.i ? { italic: true } : {}), ...lit(s.hit, block, -1) } })),
+        ...edited(marked(block, want).map(s => ({ t: s.t, look: { ...(s.b ? { bold: true } : {}), ...(s.i ? { italic: true } : {}), ...lit(s.hit, block, -1) } })), v.isMarked ? block.diff : undefined)
+          .map(one => ({ t: one.t, look: { ...('look' in one ? one.look : {}), ...(one.edit ? colors[one.edit] : {}) } })),
         ...(noted === '' ? [] : [{ t: ' ', look: {} }, { t: noted.slice(1), look: { ...NOTE, bold: false, italic: false } }]),
       ]
       const line = (some: typeof pieces) => <Text {...look}>{some.map(one => <Text {...one.look}>{one.t}</Text>)}</Text>
@@ -1803,6 +1979,13 @@ export const register: Register = on => {
     const more = doc.to < doc.total ? doc.to + 1 : null
     const nameOfUnit = (u: number) => `${doc.unit} ${u}${doc.hidden?.includes(u) ? ', hidden' : ''}`
     const piece = (one: Exclude<Drawn, { kind: 'unit' }>) => {
+      if (one.kind === 'cut') {
+        return (
+          <Box key={one.key} marginTop={one.gap} paddingLeft={one.indent}>
+            <Box width={one.width}>{one.isGone ? <Text color={PAGE.ink} {...colorsAt(one.at, one.at.in)[-1]}>{one.text}</Text> : <Text dimColor>{one.text}</Text>}</Box>
+          </Box>
+        )
+      }
       if (one.kind === 'para') return <Box key={keyOf(one.item.block)} flexDirection="column" marginTop={one.gap}>{words(one.item)}{said(one.item.block)}</Box>
       const items = one.cells.flatMap(cell => cell.items)
       return (
@@ -1853,6 +2036,7 @@ export const register: Register = on => {
         {says}
         {looking('Searching...')}
         {foot()}
+        {edits}
       </Box>
     )
   })

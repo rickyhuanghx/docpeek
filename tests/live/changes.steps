@@ -1,0 +1,58 @@
+# 220 60
+begin
+copy @FX@/Harbour notes.docx|@DIR@/notes.docx
+text /peek @DIR@/notes.docx
+key enter
+must 12 section 1 of 5
+wait 1.5
+never hide changes
+sh uv run -q --with python-docx==1.2.0 python -IB @TESTS@/edit.py "@DIR@/notes.docx" first
+must 9 4 changes
+key n
+must 4 change 1 of 4
+must 2 3 three, rewritten
+key n
+must 4 change 2 of 4
+must 2 Beta paragraph 2
+key n
+must 4 change 3 of 4
+must 2 Freshly written line
+key n
+must 4 change 4 of 4
+must 2 cell 1 0 +cell 1 1
+key n
+must 4 change 1 of 4
+key p
+must 4 change 4 of 4
+key d
+must 3 show 4 changes
+never cell 1 1
+must 2 cell one one
+key d
+must 3 hide changes
+text /
+must 3 Find:
+text rewritten
+must 5 1 match
+key enter
+must 4 1 of 1 match
+never hide changes
+key esc
+must 3 hide changes
+key x
+gone 3 next section
+sh sleep 1; uv run -q --with python-docx==1.2.0 python -IB @TESTS@/edit.py "@DIR@/notes.docx" second
+text /peek @DIR@/notes.docx
+key enter
+must 9 change 1 of 5
+key n
+must 4 change 2 of 5
+key n
+must 4 change 3 of 5
+must 3 A later line
+key esc
+gone 3 next section
+text /peek changes off
+key enter
+must 5 has forgotten the earlier versions
+wait 1

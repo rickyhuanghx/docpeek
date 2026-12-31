@@ -1,4 +1,4 @@
-import type { Block, Doc, Entry, Hit, Span } from '../types'
+import type { Block, Change, Cut, Doc, Entry, Hit, Span } from '../types'
 
 /** The widest line of text: longer ones are hard to follow from one row to the next. */
 export const MEASURE = 76
@@ -169,6 +169,36 @@ export function between<T extends { t: string }>(pieces: T[], from: number, to: 
   return out
 }
 
+/** The pieces of a changed paragraph, cut where something is new, with the words that went put back where they stood. */
+export function edited<T extends { t: string }>(pieces: T[], diff: Block['diff']): ((T | { t: string }) & { edit?: 1 | -1 })[] {
+  if (!diff) return pieces
+  const out: ((T | { t: string }) & { edit?: 1 | -1 })[] = []
+  let at = 0
+  diff.forEach(([sign, text], n) => {
+    if (sign < 0) {
+      out.push({ t: text, edit: -1 })
+      // The old word and the new one would read as one.
+      if (/[\p{L}\p{N}]$/u.test(text) && /^[\p{L}\p{N}]/u.test(diff[n + 1]?.[1] ?? '')) out.push({ t: ' ' })
+      return
+    }
+    for (const piece of between(pieces, at, at + text.length)) out.push(sign === 0 ? piece : { ...piece, edit: 1 })
+    at += text.length
+  })
+  return out
+}
+
+/** Which change something marked belongs to: the last that starts at it or before it. A run of new paragraphs is one change. */
+export function changeAt(all: Change[], at: { u: number; k: number }, side: Change['in'] = 0): number {
+  let [low, high] = [0, all.length]
+  while (low < high) {
+    const mid = (low + high) >> 1
+    const one = all[mid]!
+    if ((one.u - at.u || one.k - at.k || one.in - side) <= 0) low = mid + 1
+    else high = mid
+  }
+  return low - 1
+}
+
 /** A page on its desk, in columns: the desk left of it, its own margins, all of it, and what its words get. */
 export function paper(frame: number): { desk: number; side: number; page: number; width: number } {
   const desk = frame >= 56 ? 2 : 1
@@ -191,8 +221,11 @@ export type Drawn =
   | { kind: 'unit'; gap: number; u: number }
   | { kind: 'para'; gap: number; item: Placed }
   | { kind: 'row'; gap: number; key: string; cells: { width: number; items: Placed[] }[]; isHead: boolean }
+  /** A paragraph that went, or the line that says how many more did. */
+  | { kind: 'cut'; gap: number; key: string; at: Change; indent: number; width: number; text: string; isGone: boolean }
 
 export const keyOf = (at: { u: number; k: number }) => `b${at.u}-${at.k}`
+export const keyOfChange = (one: Change) => (one.in === 0 ? keyOf(one) : `${one.in > 0 ? 'x' : 'y'}${one.u}-${one.k}-0`)
 
 /** What stands after a paragraph whose notes are folded away. */
 export const tag = (block: Block, isNoted: boolean) => {
@@ -234,16 +267,30 @@ function columns(all: Block[], room: number): number[] | null {
 /**
  * The window as it is drawn, and the row each paragraph stands on. `pad` is the white above and under the words of a page
  * drawn as paper, with one row of desk above it: a PDF has such a page for each of its own, a Word file one for all that is loaded.
+ * `isMarked`: with what changed, so that what went takes its rows too.
  */
-export function arrange(doc: Doc, width: number, isNoted: boolean, pad = 0): { blocks: Drawn[]; rows: Row[] } {
+export function arrange(doc: Doc, width: number, isNoted: boolean, pad = 0, isMarked = false): { blocks: Drawn[]; rows: Row[] } {
   const out: Drawn[] = []
   const rows: Row[] = []
   const isRuled = doc.unit === 'page' || doc.unit === 'slide'
   const shown = doc.blocks
   let top = pad > 0 && !isRuled ? 1 + pad : 0
-  const heightOf = (item: Placed) => wrapped(item.label + item.block.text + tag(item.block, isNoted), item.width)
+  const textOf = (block: Block) => (isMarked && block.diff ? edited([{ t: block.text }], block.diff).map(one => one.t).join('') : block.text)
+  const heightOf = (item: Placed) => wrapped(item.label + textOf(item.block) + tag(item.block, isNoted), item.width)
   const noteRows = (block: Block) => (isNoted ? block.notes.reduce((n, note) => n + 1 + wrapped(`${note.who}: ${note.text}`, width - 4), 0) : 0)
-  const add = (drawn: Exclude<Drawn, { kind: 'unit' }>) => {
+  const cuts = (block: Block, cut: Cut | undefined, side: 'x' | 'y') => {
+    if (!cut || !isMarked) return
+    const indent = block.kind === 'li' ? 2 : 0
+    const lines = [...cut.gone.map(text => ({ text, isGone: true })), ...(cut.more > 0 ? [{ text: `and ${cut.more.toLocaleString('en')} more paragraph${cut.more === 1 ? '' : 's'} taken out`, isGone: false }] : [])]
+    lines.forEach((one, n) => {
+      const drawn = { kind: 'cut' as const, gap: out.length === 0 || block.kind === 'li' || block.cell ? 0 : 1, key: `${side}${block.u}-${block.k}-${n}`, at: { u: block.u, k: block.k, in: side === 'x' ? 1 as const : -1 as const }, indent, width: Math.max(8, width - indent), ...one }
+      const height = wrapped(one.text, drawn.width)
+      out.push(drawn)
+      rows.push({ key: drawn.key, u: block.u, k: block.k, top: top + drawn.gap, height })
+      top += drawn.gap + height
+    })
+  }
+  const add = (drawn: Exclude<Drawn, { kind: 'unit' | 'cut' }>) => {
     top += drawn.gap
     out.push(drawn)
     const sets = drawn.kind === 'para' ? [{ items: [drawn.item] }] : drawn.cells
@@ -272,14 +319,16 @@ export function arrange(doc: Doc, width: number, isNoted: boolean, pad = 0): { b
       out.push({ kind: 'unit', gap, u: block.u })
       top += 1 + pad
     }
+    cuts(block, block.above, 'y')
     const gap =
       isFirst && isRuled ? (pad > 0 ? 0 : 1)
-      : !before ? 0
+      : !before ? (isMarked && block.above ? 1 : 0)
       : block.kind === 'h1' && doc.unit !== 'slide' ? 2
       : block.kind === 'li' && before.kind === 'li' && !block.cell && !block.gap ? 0
       : 1
     if (!block.cell) {
       add({ kind: 'para', gap, item: place(block, width) })
+      cuts(block, block.cut, 'x')
       i += 1
       continue
     }
@@ -297,12 +346,16 @@ export function arrange(doc: Doc, width: number, isNoted: boolean, pad = 0): { b
       sets.forEach((set, n) => set.forEach((one, c) => {
         const name = one.cell![1] > 0 ? names.get(one.cell![2]) : undefined
         add({ kind: 'para', gap: n === 0 && c === 0 ? gap : c === 0 ? 1 : 0, item: place(one, width, name ? `${name}: ` : '') })
+        cuts(one, one.cut, 'x')
       }))
       continue
     }
     const drawn = sets.map(set => widths.map((size, c) => ({ width: size, items: set.filter(one => one.cell![2] === c).map(one => place(one, size)) })))
     const isLoose = drawn.some(row => row.some(cell => cell.items.length > 1 || cell.items.some(item => heightOf(item) > 1)))
-    drawn.forEach((row, n) => add({ kind: 'row', key: keyOf(sets[n]![0]!), gap: n === 0 ? gap : isLoose && n > 1 ? 1 : 0, cells: row, isHead: n === 0 && drawn.length > 1 }))
+    drawn.forEach((row, n) => {
+      add({ kind: 'row', key: keyOf(sets[n]![0]!), gap: n === 0 ? gap : isLoose && n > 1 ? 1 : 0, cells: row, isHead: n === 0 && drawn.length > 1 })
+      for (const one of sets[n]!) cuts(one, one.cut, 'x')
+    })
   }
   return { blocks: out, rows }
 }

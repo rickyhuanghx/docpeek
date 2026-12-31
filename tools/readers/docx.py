@@ -1,5 +1,6 @@
 """Word files: paragraphs, headings, lists, tables and comments, in reading order. Read only."""
 import re
+from . import changes
 from .common import Package, attr, block, clean, find_units, local, many, number, window
 
 PART = 40  # paragraphs to a part, in a file with no headings
@@ -221,8 +222,16 @@ def read(path):
     return blocks, *units_of(blocks)
 
 
-def load(path, around=None, **_):
+def texts(path):
+    """The words of each paragraph, to tell a later version by."""
+    return [b['text'] for b in paragraphs(Package(path))]
+
+
+def load(path, around=None, was=None, **_):
+    """`was` holds the `texts` of an earlier version: what changed since is then noted on the paragraphs."""
     blocks, word, units = read(path)
+    told = changes.mark(blocks, was) if was is not None else []
+    places = [(u, k) for u, unit in enumerate(units, 1) for k in range(len(unit))] if told else []
     first, last, shown = window(units, around)
     heads = [(u, k, b) for u, unit in enumerate(units, 1) for k, b in enumerate(unit) if re.match(r'h\d|title', b['kind'])]
     if len(heads) < 2:  # short lines all in bold stand in
@@ -234,6 +243,7 @@ def load(path, around=None, **_):
             'facts': many(count, 'word') + (', ' + many(said, 'comment') if said else ''), 'noted': said,
             'outline': [{'u': u, 'k': k, 'level': 0 if b['kind'] == 'title' else int(b['kind'][1]) if b['kind'][0] == 'h' else 1,
                          'text': b['text'].strip()[:120]} for u, k, b in heads][:600],
+            **({} if was is None else {'changes': [{'u': places[n][0], 'k': places[n][1], 'in': where} for n, where in told]}),
             'warn': None if blocks else 'There is no text in this file.'}
 
 

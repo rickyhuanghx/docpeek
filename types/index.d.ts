@@ -22,7 +22,15 @@ export type Block = {
   cell: [number, number, number] | null
   /** Set where a new box starts on a slide. */
   gap?: 1
+  /** Set where it changed: its text in pieces, as it was (0) or new (1), with the words that went (-1) put in where they stood. */
+  diff?: [0 | 1 | -1, string][]
+  /** Paragraphs that went from under it, and, on the first one, from above it. */
+  cut?: Cut; above?: Cut
 }
+/** The first of the paragraphs that went from one place, and how many more there were. */
+export type Cut = { gone: string[]; more: number }
+/** A change: its paragraph, and where to look: at that (0), at what went from under it (1) or from above it (-1). */
+export type Change = { u: number; k: number; in: 0 | 1 | -1 }
 /** Column, what it shows, what it is (n number, d date, s words, b yes or no, e error), and the formula behind it. */
 export type Cell = [number, string, 'n' | 'd' | 's' | 'b' | 'e', string | null]
 export type GridRow = { r: number; cells: Cell[] }
@@ -37,6 +45,8 @@ export type Entry = { u: number; k: number; level: number; text: string }
 /** A file, or the window of it that is loaded: units `from` to `to` of `total`. */
 export type Doc = FileRow & {
   unit: 'page' | 'slide' | 'section' | 'part' | 'sheet'; total: number; from: number; to: number
+  /** What changed since an earlier version, in reading order, where one is known. */
+  changes?: Change[]
   blocks: Block[]; grid?: Grid; outline: Entry[]; facts: string; noted: number; hidden?: number[]; warn: string | null
   /** The file's time and size when it was read. */
   stamp: string
@@ -81,6 +91,8 @@ export type View = {
   preset: string
   /** The sheet's first shown column after the pinned one, and the row opened as a card. */
   left: number; row: number | null
+  /** Whether changes are marked, and which of them is in view; -1 before the first is gone to. */
+  isMarked: boolean; change: number
   isNoted: boolean; isFull: boolean; isNarrow: boolean
   note: string | null
   /** Counts the writes, so that a drawing can say which one it shows. */
@@ -88,8 +100,8 @@ export type View = {
 }
 /** What stands at the top of the window. */
 export type Spot = { u: number; k: number }
-/** The files Claude's last message named: offered above the prompt until looked at, dismissed, or the next prompt. */
-export type Named = { files: FileRow[]; isShown: boolean }
+/** The files Claude's last message named, or changed: offered above the prompt until looked at, dismissed, or the next prompt. */
+export type Named = { files: (FileRow & { changes?: number })[]; isShown: boolean }
 
 declare module 'claude-code' {
   interface PluginState {

@@ -7,10 +7,12 @@ All but `open`, `reveal` and `app` run where the Mac lets them write no file, us
   peek.py inside KIND WORDS...         newest files that say those words, and the first place they do
   peek.py load PATH [--around N]                 a page, slide or section and those beside it
   peek.py load PATH [--sheet N] [--start N | --until N | --row N]
+  peek.py load PATH --was 1            stdin {"texts"}: a Word file, with what changed since it had those paragraphs
   peek.py search PATH WORDS...         where the words stand
   peek.py app PATH                     the app that opens it
   peek.py open|reveal PATH               in its app; in Finder
   peek.py paths                        stdin {"text"}: the previewable files a message names
+  peek.py texts                        stdin {"paths", "text", "have"}: the paragraphs of the Word files given or named, to tell changes by
 """
 import ctypes, glob, json, os, re, signal, subprocess, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
@@ -263,6 +265,35 @@ def load(path, **window):
     return {**row(path), **said}
 
 
+def stamp(path):
+    st = os.stat(path)
+    return '%d:%d' % (st.st_mtime_ns // 10 ** 6, st.st_size)
+
+
+def texts(paths=(), text='', have=(), most=4, room=1_200_000):
+    """The Word files given, or named in a prompt or a command, with the words of each paragraph as they are now. `have`: those known already.
+    One that is being written meanwhile, or is very long, is left out: what cannot be told for sure is not told."""
+    found = [path for path in map(document, paths) if path]
+    if text:
+        found += names(text)
+        for folder in re.findall(r"""\bcd\s+("[^"\n]+"|'[^'\n]+'|(?:\\.|[^\s;&|"'])+)""", text)[:3]:
+            folder = os.path.expanduser(re.sub(r'\\(.)', r'\1', folder.strip('"\'')))
+            if not AFAR.match(folder) and os.path.isdir(folder):  # later names count from there
+                os.chdir(folder)
+                found += names(text)
+    out = []
+    for path in [f for f in dict.fromkeys(found) if kind_of(f) == 'word' and f not in have][:most]:
+        try:
+            before = stamp(path)
+            said = docx.texts(path)
+            if stamp(path) == before and sum(map(len, said)) + 4 * len(said) < room:
+                room -= sum(map(len, said)) + 4 * len(said)
+                out.append({**row(path), 'stamp': before, 'texts': said})
+        except Exception:  # whatever is wrong with one file, the others are still read
+            continue
+    return {'files': out, 'named': [f for f in dict.fromkeys(found) if kind_of(f) == 'word'][:20]}
+
+
 def opener(*args):
     """Through the Mac's own `open`; `tests/copy.sh` puts a stand-in there, so that no app starts in a test."""
     ran = subprocess.run([OPEN, *args], capture_output=True, text=True, timeout=15)
@@ -380,9 +411,12 @@ def main(argv):
         return paths(json.load(sys.stdin)['text'])
     if cmd == 'chat':
         return chat(json.load(sys.stdin)['texts'])
+    if cmd == 'texts':
+        return texts(**json.load(sys.stdin))
     path = rest[0]
     if cmd == 'load':
-        return load(path, **{name.lstrip('-'): int(n) for name, n in zip(rest[1::2], rest[2::2])})
+        aim = {name.lstrip('-'): int(n) for name, n in zip(rest[1::2], rest[2::2])}
+        return load(path, **{**aim, **({'was': json.load(sys.stdin)['texts']} if aim.pop('was', 0) else {})})
     path = real(path)
     if cmd == 'search':
         return KINDS[kind_of(path)][0].find(path, ' '.join(rest[1:]))

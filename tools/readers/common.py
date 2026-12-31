@@ -225,7 +225,13 @@ def block(kind, spans, **more):
 
 
 def cost(unit):
-    return sum(len(b['text']) + 40 + sum(len(n['text']) + len(n['who']) + 20 for n in b['notes']) for b in unit) + 60
+    return sum(len(b['text']) + 40 + sum(len(n['text']) + len(n['who']) + 20 for n in b['notes']) + marks(b) for b in unit) + 60
+
+
+def marks(b):
+    """What the marks of a change add: each piece its own markup, and what went its words too."""
+    return (sum(40 + (len(text) if sign < 0 else 0) for sign, text in b.get('diff', ()))
+            + sum(40 + sum(len(text) + 60 for text in b[k]['gone']) for k in ('above', 'cut') if k in b))
 
 
 def window(units, around=None):

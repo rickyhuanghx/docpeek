@@ -1,7 +1,7 @@
 {
   "name": "docpeek",
-  "version": "0.7.1",
-  "description": "Quick look at PDF, Excel, PowerPoint and Word files in a panel beside the chat, with one key to open them in their own app",
+  "version": "0.8.0",
+  "description": "Quick look at PDF, Excel, PowerPoint and Word files in a panel beside the chat, with what Claude changed in a Word file marked on the page",
   "author": { "name": "rickyhuanghx" },
   "homepage": "https://github.com/rickyhuanghx/docpeek",
   "repository": "https://github.com/rickyhuanghx/docpeek",

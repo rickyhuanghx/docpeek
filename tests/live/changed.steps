@@ -1,0 +1,12 @@
+# 220 60
+begin
+copy @FX@/Harbour notes.docx|@DIR@/notes.docx
+text Run exactly this one command, once and with nothing before it, then answer "All done." and no more: uv run -q --with python-docx==1.2.0 python -IB @TESTS@/edit.py "@DIR@/notes.docx" first
+key enter
+must 60 Peek at +notes.docx, 4 changes
+click notes.docx, 4
+must 9 change 1 of 4
+must 3 three, rewritten
+key esc
+gone 3 next section
+wait 0.5

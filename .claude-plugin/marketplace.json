@@ -1,6 +1,6 @@
 {
   "name": "docpeek",
   "owner": { "name": "rickyhuanghx" },
-  "description": "docpeek: read PDF, Word, Excel and PowerPoint files beside your Claude Code chat",
+  "description": "docpeek: read PDF, Word, Excel and PowerPoint files beside your Claude Code chat, and see what Claude changed",
   "plugins": [{ "name": "docpeek", "source": "./", "description": "Quick look at PDF, Excel, PowerPoint and Word files in a panel beside the chat" }]
 }
