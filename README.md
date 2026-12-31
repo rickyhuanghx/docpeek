@@ -1,12 +1,14 @@
 # docpeek
 
-Read PDF, Word, Excel and PowerPoint files beside your Claude Code chat, and see what Claude changed in your Word files.
+Claude makes a lot of Word documents, and you have to open every one to see what it wrote. docpeek shows them beside your Claude Code chat instead, with what Claude changed marked on the page. It reads PDF, Excel and PowerPoint files too.
 
 ![Claude edits a draft, and one click opens it beside the chat at the first of three changes, with new words highlighted and old ones crossed out. A word is found in it, and then a spreadsheet is opened from the list of files.](docs/demo.gif)
 
-Claude keeps naming documents, and a terminal can't show them to you. With docpeek you click the name and the page opens next to the conversation, with its headings and comments. You can search inside it, jump to a page, and go back to where you were. If you can't remember what a file is called, describe it. `/peek my newest essay` works.
+You ask for a draft, and Claude writes a .docx and tells you its name. The terminal can't show you the page, so you switch to Word, read it, and come back to ask for a change. Then you open it again and hunt for what is different.
 
-When Claude edits a Word file, the page opens at the first change. New words are highlighted, the old ones are crossed out next to them, and `n` goes to the next.
+With docpeek you click the name and the page opens next to the conversation, with its headings and comments. After Claude edits the file, click it again and it opens at the first change. New words are highlighted, the old ones are crossed out next to them, and `n` goes to the next.
+
+You can also search inside a file, jump to a page, and go back to where you were. If you can't remember what a file is called, describe it. `/peek my newest essay` works.
 
 It runs on a Mac. It only reads files and never changes them.
 
