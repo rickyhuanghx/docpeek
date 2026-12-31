@@ -2,7 +2,7 @@
 
 Read PDF, Word, Excel and PowerPoint files beside your Claude Code chat, and see what Claude changed in your Word files.
 
-![Claude names a draft, and one click opens it as a page beside the chat. A word is found in it, and then a spreadsheet is opened from the list of files.](docs/demo.gif)
+![Claude edits a draft, and one click opens it beside the chat at the first of three changes, with new words highlighted and old ones crossed out. A word is found in it, and then a spreadsheet is opened from the list of files.](docs/demo.gif)
 
 Claude keeps naming documents, and a terminal can't show them to you. With docpeek you click the name and the page opens next to the conversation, with its headings and comments. You can search inside it, jump to a page, and go back to where you were. If you can't remember what a file is called, describe it. `/peek my newest essay` works.
 
