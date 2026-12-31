@@ -1,5 +1,8 @@
 # 220 60
 begin
+text /peek changes on
+key enter
+must 8 marks what changes
 copy @FX@/Harbour notes.docx|@DIR@/notes.docx
 text /peek @DIR@/notes.docx
 key enter

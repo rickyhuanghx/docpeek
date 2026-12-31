@@ -7,6 +7,7 @@ All but `open`, `reveal` and `app` run where the Mac lets them write no file, us
   peek.py inside KIND WORDS...         newest files that say those words, and the first place they do
   peek.py load PATH [--around N]                 a page, slide or section and those beside it
   peek.py load PATH [--sheet N] [--start N | --until N | --row N]
+  peek.py load PATH --tell 1           a Word file, and the words of all its paragraphs
   peek.py load PATH --was 1            stdin {"texts"}: a Word file, with what changed since it had those paragraphs
   peek.py search PATH WORDS...         where the words stand
   peek.py app PATH                     the app that opens it
@@ -259,9 +260,17 @@ def saying(words):
         return set()
 
 
+# One answer to the panel holds 4 MB. The words kept to tell changes by get this much of it, counted as they are sent.
+TOLD = 3_000_000
+
+
 def load(path, **window):
     path = real(path)
+    before = stamp(path)
     said = KINDS[kind_of(path)][0].load(path, **window)
+    words = said.pop('texts', None)
+    if words is not None and stamp(path) == before and len(json.dumps(words)) < TOLD:
+        said['words'] = {'stamp': before, 'texts': words}
     return {**row(path), **said}
 
 
@@ -270,7 +279,7 @@ def stamp(path):
     return '%d:%d' % (st.st_mtime_ns // 10 ** 6, st.st_size)
 
 
-def texts(paths=(), text='', have=(), most=4, room=1_200_000):
+def texts(paths=(), text='', have=(), most=4, room=TOLD):
     """The Word files given, or named in a prompt or a command, with the words of each paragraph as they are now. `have`: those known already.
     One that is being written meanwhile, or is very long, is left out: what cannot be told for sure is not told."""
     found = [path for path in map(document, paths) if path]
@@ -286,8 +295,9 @@ def texts(paths=(), text='', have=(), most=4, room=1_200_000):
         try:
             before = stamp(path)
             said = docx.texts(path)
-            if stamp(path) == before and sum(map(len, said)) + 4 * len(said) < room:
-                room -= sum(map(len, said)) + 4 * len(said)
+            weight = len(json.dumps(said))
+            if stamp(path) == before and weight < room:
+                room -= weight
                 out.append({**row(path), 'stamp': before, 'texts': said})
         except Exception:  # whatever is wrong with one file, the others are still read
             continue

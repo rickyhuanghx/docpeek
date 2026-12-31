@@ -88,9 +88,9 @@ The panel shows the keys that apply to the file in view.
 
 Ask Claude to edit a Word file, and the line above the prompt says how many changes there are: `Peek at Draft.docx, 3 changes`. Open it and you are at the first one. The change you are at is in full colour and the others are paler. `d` hides the marks, so that you can read the page as it now is, and brings them back. A file that is already open in the panel shows the marks within a few seconds of being saved.
 
-You see what the last round changed, where a round is one prompt and everything Claude did about it. What you typed in Word yourself between two prompts isn't counted as Claude's.
+You see what the last round changed, where a round is one prompt and everything Claude did about it. What you type in Word yourself between two prompts is kept apart from what Claude changes next.
 
-To know what changed, docpeek has to have read the file before the edit. It does that when you or Claude first name the file, in a prompt, an answer or a command, or when you open it in the panel. If a script edits a file that nothing has named, there is nothing to compare with and no marks appear. The same goes for a new copy under another name, and for a file longer than about a million characters.
+To know what changed, docpeek has to have read the file before the edit. It does that when you or Claude first name the file, in a prompt, an answer or a command, or when you open it in the panel. If a script edits a file that nothing has named, there is nothing to compare with and no marks appear. The same goes for a file that is new, and for one longer than a few hundred thousand words.
 
 Only words are compared. A new font, a new comment or a moved picture doesn't count, and a paragraph that was moved shows as taken out in one place and new in the other. Excel, PowerPoint and PDF files are read again when they change, but not marked.
 

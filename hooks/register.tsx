@@ -341,12 +341,13 @@ async function keepNamed($: EngineInterface, input: unknown, isAsked = false) {
   const text = namingWord(input)
   if (text === '' || (await isKeepOff($))) return
   const had = linesRead.get(text)
-  if (!isAsked && had?.every(path => kept.all.has(path))) return
+  if (!isAsked && had?.length && had.every(path => kept.all.has(path))) return
   linesRead.set(text, await keep($, { text, have: [...kept.all.keys()] }, isAsked))
   if (linesRead.size > 100) linesRead.delete(linesRead.keys().next().value!)
 }
 
-async function keepOpened($: EngineInterface, path: string) {
+/** Reads a Word file that Claude's answer named, unless its words are known. */
+async function keepAnswered($: EngineInterface, path: string) {
   const one = kept.all.get(path)
   if (one) one.isAsked = true
   else if (!(await isKeepOff($))) await keep($, { paths: [path] }, true)
@@ -391,7 +392,15 @@ async function fetchPart($: EngineInterface, path: string, aim: Aim, stamp: stri
     const doc = await helper<Doc>($, ['load', path, ...flags(aim), '--was', '1'], { texts: was.texts }).catch(() => null)
     if (doc && !doc.error) return doc
   }
-  return helper<Doc>($, ['load', path, ...flags(aim)])
+  // The first reading of a Word file also says what later versions are told by.
+  const isNew = one === undefined && /\.doc[xm]$/i.test(path) && !(await isKeepOff($))
+  const read = isNew ? ++reading : 0
+  const { words, ...doc } = await helper<Doc & { words?: { stamp: string; texts: string[] } }>($, ['load', path, ...flags(aim), ...(isNew ? ['--tell', '1'] : [])])
+  if (words) {
+    const { name, folder, kind, age, mtime, size } = doc
+    kept.take([{ path: doc.path, name, folder, kind, age, mtime, size, ...words }], read, true)
+  }
+  return doc
 }
 
 /** Whether a page is at hand with something after it, so that it can stand at the top. */
@@ -437,7 +446,7 @@ async function show($: EngineInterface, path: string, { to = null, words, line =
     left: isSameSheet ? v.left : 0, search: isSame ? v.search : null,
     isMarked: !one?.isHidden, change: isSame && before.doc?.stamp === doc.stamp ? v.change : -1,
   }))
-  if (doc.kind === 'word') void keepOpened($, doc.path).catch(() => undefined)
+  if (one) one.isAsked = true
   const first = doc.grid ? { u: doc.grid.at, k: doc.grid.from } : { u: doc.from, k: -1 }
   const at = to === 'end' ? { u: doc.to, k: -1 } : (to ?? first)
   await update($, spot, () => at)
@@ -1280,7 +1289,7 @@ export const register: Register = on => {
         const changed = kept.changed()
         kept.next()
         const said = SHOWN.test(e.answer) ? (await helper<{ files: FileRow[] }>($, ['paths'], { text: e.answer })).files ?? [] : []
-        for (const file of said) if (file.kind === 'word') void keepOpened($, file.path).catch(() => undefined)
+        for (const file of said) if (file.kind === 'word') void keepAnswered($, file.path).catch(() => undefined)
         // A file only a command named, such as a copy Claude works on, is offered where the answer names it too.
         const news = changed.filter(one => one.isAsked || said.some(file => file.path === one.file.path)).slice(-3).reverse()
         const counted = await Promise.all(news.map(async ({ file }) => {
