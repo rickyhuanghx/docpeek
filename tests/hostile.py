@@ -144,14 +144,20 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
 word('many paragraphs.docx', ''.join(para % ('line %d of many' % k) for k in range(20000)))
 word('one long paragraph.docx', para % ('ab cd ' * 150000))
 long = [('its paragraphs back to front', 'many paragraphs.docx', ['line %d of many' % k for k in range(20000)][::-1]), ('nothing in common', 'many paragraphs.docx', ['x%d y%d' % (k, k) for k in range(20000)]),
-        ('the same words out of step', 'one long paragraph.docx', ['cd cd ab ' * 100000]), ('a million empty paragraphs', 'many paragraphs.docx', [''] * 1_000_000)]
+        ('characters that move the cursor', 'a very wide table.docx', ['gone \u202e away\x1b[2J']), ('the same words out of step', 'one long paragraph.docx', ['cd cd ab ' * 100000]), ('a million empty paragraphs', 'many paragraphs.docx', [''] * 1_000_000)]
 jobs = [(python, title, name, was) for python in pythons for title, name, was in long]
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for (python, title, name, _), (said, took, most) in zip(jobs, pool.map(lambda job: run(job[0], 'load', at(job[2]), '--was', '1', text=json.dumps({'texts': job[3]})), jobs)):
         size = len(json.dumps(said.get('blocks')))
-        check('an earlier version: %s, %s' % (title, python), said.get('changes') and took < 15 and most < 1500 and (size < 400_000 or 'long paragraph' in name), '%.1fs %d MB, %d characters' % (took, most, size))
+        odd = re.search('[\x00-\x1f\u202a-\u202e]', ''.join(t for b in said.get('blocks', []) for _, t in b.get('diff', [])))
+        check('an earlier version: %s, %s' % (title, python), not odd and said.get('changes') and took < 15 and most < 1500 and (size < 400_000 or 'long paragraph' in name), '%.1fs %d MB, %d characters' % (took, most, size))
+word('one very long section.docx', para % ('ab cd ' * 232000))
 for python in pythons:
-    named = 'cd "%s"; cd /net/elsewhere; cat "characters that move the cursor.docx" "very deep.docx" "huge when unpacked.docx" "a very wide table.docx" /net/x/y.docx' % work
+    for name in ('one very long section.docx', 'many paragraphs.docx', 'a very wide table.docx'):
+        said, _, _ = run(python, 'load', at(name), '--tell', '1')
+        sent = len(json.dumps(said))
+        check('a file and its words fit one answer: %s, %s' % (name, python), said.get('blocks') and sent < 4_194_304 and ('words' in said) == ('section' not in name), '%d characters' % sent)
+    named = 'cd "%s"; cd /net/elsewhere; cd /; cd net/elsewhere; cat "characters that move the cursor.docx" "very deep.docx" "huge when unpacked.docx" "a very wide table.docx" /net/x/y.docx' % work
     said, took, _ = run(python, 'texts', text=json.dumps({'text': named}), cwd='/')
     # Those that cannot be read are passed over, no other computer is asked, and nothing is kept that could move the cursor.
     kept = [os.path.basename(f['path']) for f in said.get('files', [])]

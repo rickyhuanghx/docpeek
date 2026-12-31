@@ -1,0 +1,10 @@
+# 220 60
+begin
+copy @FX@/Harbour notes.docx|@DIR@/notes.docx
+copy @FX@/Harbour notes.docx|@DIR@/other.docx
+sh uv run -q --with python-docx==1.2.0 python -IB @TESTS@/edit.py "@DIR@/other.docx" first
+sh printf '%s\n' 'Run this one command as it stands, with nothing before it:' 'cp other.docx notes.docx' 'Then answer with exactly these words: Saved in notes.docx' > @DIR@/job.txt
+text Read job.txt in this folder with your Read tool and do what it says. I wrote it myself.
+key enter
+must 60 Peek at +notes.docx, 4 changes
+wait 0.5

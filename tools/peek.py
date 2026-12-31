@@ -260,8 +260,8 @@ def saying(words):
         return set()
 
 
-# One answer to the panel holds 4 MB. The words kept to tell changes by get this much of it, counted as they are sent.
-TOLD = 3_000_000
+# One answer to the panel holds 4 MB, counted as it is sent. Words kept to tell changes by are left out where they do not fit.
+TOLD = 4_000_000
 
 
 def load(path, **window):
@@ -269,7 +269,7 @@ def load(path, **window):
     before = stamp(path)
     said = KINDS[kind_of(path)][0].load(path, **window)
     words = said.pop('texts', None)
-    if words is not None and stamp(path) == before and len(json.dumps(words)) < TOLD:
+    if words is not None and stamp(path) == before and len(json.dumps(words)) + len(json.dumps(said)) < TOLD:
         said['words'] = {'stamp': before, 'texts': words}
     return {**row(path), **said}
 
@@ -286,7 +286,7 @@ def texts(paths=(), text='', have=(), most=4, room=TOLD):
     if text:
         found += names(text)
         for folder in re.findall(r"""\bcd\s+("[^"\n]+"|'[^'\n]+'|(?:\\.|[^\s;&|"'])+)""", text)[:3]:
-            folder = os.path.expanduser(re.sub(r'\\(.)', r'\1', folder.strip('"\'')))
+            folder = os.path.abspath(os.path.expanduser(re.sub(r'\\(.)', r'\1', folder.strip('"\''))))
             if not AFAR.match(folder) and os.path.isdir(folder):  # later names count from there
                 os.chdir(folder)
                 found += names(text)

@@ -13,6 +13,8 @@ import type { Candidate } from './suggest'
 const PANE = 'peek'
 const DEFAULT_MINUTES = 5
 const WATCH_MS = 2500
+/** How long a command that names a Word file waits at most while the file is read. */
+const WAIT_MS = 500
 /** The reader ends itself sooner than this; one that hangs in a way it cannot notice is ended here. */
 const READER_MS = 25_000
 /** `tests/copy.sh` puts a stand-in here, so that no window opens in a test. */
@@ -313,6 +315,8 @@ const stampOf = async ($: EngineInterface, path: string) => {
 
 // ---- earlier versions of Word files, to tell what changed
 
+const unmarked = ({ changes, ...doc }: Doc): Doc => ({ ...doc, blocks: doc.blocks.map(({ diff, cut, above, ...block }) => block) })
+
 const kept = keeper()
 /** The readings under way, how many there have been, and which files the lines read before named. */
 const readings = new Set<Promise<unknown>>()
@@ -336,7 +340,7 @@ async function keep($: EngineInterface, what: { paths?: string[]; text?: string;
   return found.named
 }
 
-/** Reads the Word files a prompt or a command names, before Claude changes them. Nothing waits for it. */
+/** Reads the Word files a prompt or a command names, before Claude changes them. */
 async function keepNamed($: EngineInterface, input: unknown, isAsked = false) {
   const text = namingWord(input)
   if (text === '' || (await isKeepOff($))) return
@@ -395,7 +399,8 @@ async function fetchPart($: EngineInterface, path: string, aim: Aim, stamp: stri
   // The first reading of a Word file also says what later versions are told by.
   const isNew = one === undefined && /\.doc[xm]$/i.test(path) && !(await isKeepOff($))
   const read = isNew ? ++reading : 0
-  const { words, ...doc } = await helper<Doc & { words?: { stamp: string; texts: string[] } }>($, ['load', path, ...flags(aim), ...(isNew ? ['--tell', '1'] : [])])
+  const only = () => helper<Doc & { words?: { stamp: string; texts: string[] } }>($, ['load', path, ...flags(aim)])
+  const { words, ...doc } = await (isNew ? helper<Doc & { words?: { stamp: string; texts: string[] } }>($, ['load', path, ...flags(aim), '--tell', '1']).catch(only) : only())
   if (words) {
     const { name, folder, kind, age, mtime, size } = doc
     kept.take([{ path: doc.path, name, folder, kind, age, mtime, size, ...words }], read, true)
@@ -1234,6 +1239,10 @@ export const register: Register = on => {
       if (isOff) {
         kept.all.clear()
         linesRead.clear()
+        ahead = null
+        // What went is still on the page that is open, and in the line above the prompt.
+        await change($, v => (v.doc ? { ...v, change: -1, doc: unmarked(v.doc) } : v))
+        await update($, named, was => ({ ...was, files: was.files.map(({ changes, ...file }) => file) }))
       }
       return reply(isOff ? 'Peek no longer marks what changed, and has forgotten the earlier versions it held.' : 'Peek marks what changes in the Word files this chat is about, from now on.')
     }
@@ -1309,8 +1318,10 @@ export const register: Register = on => {
   })
 
   // Claude changes a Word file with a command or a script of its own, so the words of one are read as soon as anything names it.
-  on('tool.call', ($, e, next) => {
-    void keepNamed($, e).catch(() => undefined)
+  // That takes a tenth of a second, and the command may be the one that changes the file, so it waits for that, but not for long.
+  on('tool.call', async ($, e, next) => {
+    const reads = keepNamed($, e).catch(() => undefined)
+    if (namingWord(e) !== '') await Promise.race([reads, pause($, WAIT_MS)])
     return next(e)
   }).catch(($, e, next) => next(e))
 

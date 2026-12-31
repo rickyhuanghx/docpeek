@@ -133,7 +133,7 @@ A document can be made to do harm, so docpeek treats every file as if it had bee
 
 The only things docpeek sends anywhere are the words you typed and the list of file names described under "Describing a file". They go to Claude through your own account. docpeek has no server and collects nothing. It keeps your settings, and the paths of the last 100 files you opened with your place in each, in one file under `~/.claude/plugins/store/`. While a file is open in the panel, its text is in Claude Code's memory, where another mod you have installed could read it.
 
-To show what changed, docpeek looks at your prompts and at the commands Claude runs, only for the names of Word files, and reads the files they name. It keeps the words of up to 12 of them in its own memory. They are never written to disk or sent anywhere, and they are gone when you close Claude Code. `/peek changes off` stops this and forgets what was kept.
+To show what changed, docpeek looks at your prompts and at the commands Claude wants to run, only for the names of Word files, and reads the files they name. That happens before Claude Code asks whether a command may run. It keeps the words of up to 12 of them in its own memory. They are never written to disk or sent anywhere, and they are gone when you close Claude Code. `/peek changes off` stops this and forgets what was kept.
 
 Some risk is left. Apple's PDFKit reads the PDFs and Python's XML parser reads the Office files, so keep macOS and Python up to date. To report a problem, see [SECURITY.md](SECURITY.md).
 
@@ -162,11 +162,11 @@ python3 tests/smoke.py 100        # reads a sample of 100 files of each kind on 
 
 Claude Code writes the types that `tsconfig.json` points to when it loads the mod from this folder, for example with `claude --plugin-dir .`.
 
-`tests/run.sh` needs [uv](https://docs.astral.sh/uv/) and a signed-in Claude Code. It never starts an app: `tests/copy.sh` makes a copy of the mod with a stand-in that records what would have been opened. The `chat`, `changed`, `suggest` and `missing` tests ask the real model. `tests/cross.py xlsx 50` compares the readers with openpyxl, python-pptx and python-docx on your own files.
+`tests/run.sh` needs [uv](https://docs.astral.sh/uv/) and a signed-in Claude Code. It never starts an app: `tests/copy.sh` makes a copy of the mod with a stand-in that records what would have been opened. The `at-once-changed`, `chat`, `changed`, `suggest` and `missing` tests ask the real model. `tests/cross.py xlsx 50` compares the readers with openpyxl, python-pptx and python-docx on your own files.
 
 `WINDOW=dark` before `tests/shots.sh` takes its pictures in a dark window. The panel remembers your place by counting rows, so any row drawn on a page has to be counted in `arrange` too, the crossed-out ones included.
 
-Claude changes a Word file with a command or a script, never with its Edit tool, so `keepNamed` reads the words of a file as soon as a prompt or a command names it. The command doesn't wait for that. If the file is saved while it is being read, that reading is thrown away.
+Claude changes a Word file with a command or a script, never with its Edit tool, so `keepNamed` reads the words of a file as soon as a prompt or a command names it. The command waits for that, half a second at most. If the file is saved while it is being read, that reading is thrown away.
 
 Three things about the engine are easy to trip over. A key waits 50 ms for its hook and then does its default, so `ui.key` decides from memory and never reads state first. The focus is kept by counting buttons from the top, so text fields stand above every button, and `moveTo` gives the focus again once a new screen is drawn. And a letter typed before a field is drawn would press the button it is the hotkey of, so `early` holds such letters and puts them in the field. A new button with a hotkey needs a line in `HOTKEYS`.
 

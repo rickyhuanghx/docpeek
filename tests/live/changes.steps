@@ -58,4 +58,9 @@ gone 3 next section
 text /peek changes off
 key enter
 must 5 has forgotten the earlier versions
+text /peek @DIR@/notes.docx
+key enter
+must 9 next section
 wait 1
+never hide changes
+never [0-9] changes

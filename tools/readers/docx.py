@@ -230,7 +230,7 @@ def texts(path):
 def load(path, around=None, was=None, tell=False, **_):
     """`was` holds the `texts` of an earlier version: what changed since is then noted on the paragraphs. `tell`: hand over the `texts` of this one too."""
     blocks, word, units = read(path)
-    told = changes.mark(blocks, was) if was is not None else []
+    told = changes.mark(blocks, [clean(str(t)) for t in was]) if was is not None else []
     places = [(u, k) for u, unit in enumerate(units, 1) for k in range(len(unit))] if told else []
     first, last, shown = window(units, around)
     heads = [(u, k, b) for u, unit in enumerate(units, 1) for k, b in enumerate(unit) if re.match(r'h\d|title', b['kind'])]
